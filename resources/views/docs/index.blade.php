@@ -44,7 +44,7 @@ SSO ini berbasis standar <strong>OpenID Connect 1.0</strong> (di atas OAuth 2.0)
     <div class="step"><span class="n">1</span><p>Pengguna membuka aplikasi Anda dan menekan tombol "Masuk dengan SSO".</p></div>
     <div class="step"><span class="n">2</span><p>Aplikasi mengarahkan browser ke <code>/oauth/authorize</code> di portal SSO dengan <code>client_id</code>, <code>redirect_uri</code>, <code>scope</code>, dan <code>state</code>.</p></div>
     <div class="step"><span class="n">3</span><p>Jika pengguna belum login, portal menampilkan halaman login. Portal memverifikasi kredensial ke Master Data.</p></div>
-    <div class="step"><span class="n">4</span><p>Portal menampilkan halaman consent (persetujuan akses). Setelah disetujui, portal mengembalikan <code>code</code> ke <code>redirect_uri</code> aplikasi.</p></div>
+    <div class="step"><span class="n">4</span><p>Untuk aplikasi internal yayasan yang aktif, persetujuan (consent) dilewati otomatis dan portal langsung mengembalikan <code>code</code> ke <code>redirect_uri</code> aplikasi.</p></div>
     <div class="step"><span class="n">5</span><p>Aplikasi (server-side) menukar <code>code</code> menjadi <code>access_token</code> + <code>id_token</code> di <code>/oauth/token</code>.</p></div>
     <div class="step"><span class="n">6</span><p>Aplikasi memvalidasi <code>id_token</code> (tanda tangan via JWKS, <code>iss</code>, <code>aud</code>, <code>exp</code>, <code>nonce</code>), lalu membuat sesi login lokal.</p></div>
 </div>

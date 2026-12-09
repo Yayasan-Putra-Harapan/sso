@@ -41,8 +41,15 @@
             <div class="field">
                 <label class="label" for="url">URL Aplikasi</label>
                 <input class="input" id="url" type="url" name="url" value="{{ old('url', $app->url) }}" placeholder="https://sipus.putraharapan.my.id" required>
-                <div class="hint">Redirect URI: <span class="mono" id="redirect-preview">{{ rtrim(old('url', $app->url) ?? '', '/') }}{{ config('sso.callback_path') }}</span></div>
+                <div class="hint">Redirect URI: <span class="mono" id="redirect-preview">{{ rtrim(old('url', $app->url) ?? '', '/') }}{{ old('callback_path', $app->callback_path) ?: config('sso.callback_path') }}</span></div>
                 @error('url')<div class="field-error">{{ $message }}</div>@enderror
+            </div>
+
+            <div class="field">
+                <label class="label" for="callback_path">Path Callback <span style="color:var(--muted);font-weight:500;">(opsional)</span></label>
+                <input class="input" id="callback_path" type="text" name="callback_path" value="{{ old('callback_path', $app->callback_path) }}" placeholder="{{ config('sso.callback_path') }}">
+                <div class="hint">Kosongkan untuk memakai default <code class="chip mono">{{ config('sso.callback_path') }}</code>. Contoh khusus: <code class="chip mono">/auth/sso/callback</code>.</div>
+                @error('callback_path')<div class="field-error">{{ $message }}</div>@enderror
             </div>
 
             <div class="field">
@@ -79,10 +86,18 @@
 
     <script>
         var urlInput = document.getElementById('url');
+        var callbackInput = document.getElementById('callback_path');
         var preview = document.getElementById('redirect-preview');
-        var suffix = @json(config('sso.callback_path'));
-        urlInput.addEventListener('input', function () {
-            preview.textContent = (urlInput.value.replace(/\/+$/, '') || 'https://…') + suffix;
-        });
+        var defaultSuffix = @json(config('sso.callback_path'));
+        function updateRedirectPreview() {
+            var base = urlInput.value.replace(/\/+$/, '') || 'https://…';
+            var path = callbackInput.value.trim();
+            if (path && !path.startsWith('/')) {
+                path = '/' + path;
+            }
+            preview.textContent = base + (path || defaultSuffix);
+        }
+        urlInput.addEventListener('input', updateRedirectPreview);
+        callbackInput.addEventListener('input', updateRedirectPreview);
     </script>
 @endsection

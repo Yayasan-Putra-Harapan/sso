@@ -89,6 +89,7 @@ class AppController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'key' => ['nullable', 'string', 'alpha_dash', 'max:50', 'unique:apps,key'.($app ? ','.$app->id : '')],
             'url' => ['required', 'url', 'max:255'],
+            'callback_path' => ['nullable', 'string', 'max:255', 'regex:/^\/[^\s]*$/'],
             'description' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['nullable', 'boolean'],

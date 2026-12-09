@@ -81,11 +81,16 @@ class SsoApps
 
     protected function attributes(array $data, ?App $app = null): array
     {
+        $callbackPath = array_key_exists('callback_path', $data)
+            ? (filled($data['callback_path']) ? '/'.ltrim(trim((string) $data['callback_path']), '/') : null)
+            : $app?->callback_path;
+
         return [
             'key' => $app?->key ?? Str::slug(($data['key'] ?? null) ?: $data['name']),
             'name' => $data['name'],
             'description' => $data['description'] ?? null,
             'url' => rtrim($data['url'], '/'),
+            'callback_path' => $callbackPath,
             'logo' => $data['logo'] ?? $app?->logo,
             'is_active' => (bool) ($data['is_active'] ?? false),
             'sort_order' => (int) ($data['sort_order'] ?? $app?->sort_order ?? 0),

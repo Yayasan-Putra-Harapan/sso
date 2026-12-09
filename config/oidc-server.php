@@ -8,7 +8,7 @@ return [
     | OIDC Issuer
     |--------------------------------------------------------------------------
     */
-    'issuer' => env('OIDC_ISSUER', env('APP_URL')),
+    'issuer' => env('OIDC_ISSUER') ?: env('APP_URL', 'http://localhost'),
 
     /*
     |--------------------------------------------------------------------------
@@ -67,7 +67,7 @@ return [
     | client ownership and existing tokens are not evidence of explicit consent.
     |
     */
-    'client_model' => \Admin9\OidcServer\Models\OidcClient::class,
+    'client_model' => \App\Models\SsoClient::class,
 
     /*
     |--------------------------------------------------------------------------

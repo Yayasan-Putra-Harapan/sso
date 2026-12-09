@@ -30,7 +30,9 @@ class MdmClient
 
     protected function client(?string $token = null): PendingRequest
     {
-        return Http::baseUrl(rtrim(config('mdm.base_url'), '/').config('mdm.api_prefix'))
+        $baseUrl = rtrim(config('mdm.internal_url') ?: config('mdm.base_url'), '/');
+
+        return Http::baseUrl($baseUrl.config('mdm.api_prefix'))
             ->acceptJson()
             ->timeout(config('mdm.timeout'))
             ->when($token, fn (PendingRequest $http) => $http->withToken($token));
