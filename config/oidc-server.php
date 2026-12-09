@@ -129,8 +129,8 @@ return [
     'default_claims_map' => [
         'name' => 'name',
         'email' => 'email',
-        'email_verified' => fn ($user) => $user->email_verified_at !== null,
-        'updated_at' => fn ($user) => $user->updated_at?->timestamp,
+        'email_verified' => 'email_verified_at',
+        'updated_at' => 'updated_at',
     ],
 
     /*

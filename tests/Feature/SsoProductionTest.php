@@ -133,6 +133,19 @@ class SsoProductionTest extends TestCase
         $this->assertStringContainsString('state=state-123', $location);
     }
 
+    public function test_config_routes_and_views_are_cacheable_for_production_optimize(): void
+    {
+        try {
+            $this->artisan('config:cache')->assertSuccessful();
+            $this->artisan('route:cache')->assertSuccessful();
+            $this->artisan('view:cache')->assertSuccessful();
+        } finally {
+            $this->artisan('config:clear');
+            $this->artisan('route:clear');
+            $this->artisan('view:clear');
+        }
+    }
+
     public function test_admin_can_save_custom_callback_path_for_app(): void
     {
         $admin = $this->createUser('superadmin');

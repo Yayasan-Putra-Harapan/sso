@@ -16,6 +16,8 @@ mkdir -p \
 if [ -z "${APP_KEY:-}" ] && [ -f .env ]; then
     echo "APP_KEY belum diset. Menjalankan key:generate..."
     php artisan key:generate --force
+    APP_KEY=$(grep -E '^APP_KEY=' .env | head -n 1 | cut -d '=' -f2- | tr -d '\r')
+    export APP_KEY
 fi
 
 php artisan package:discover --ansi
