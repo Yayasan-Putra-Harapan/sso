@@ -133,6 +133,49 @@ class SsoProductionTest extends TestCase
         $this->assertStringContainsString('state=state-123', $location);
     }
 
+    public function test_rotated_client_secret_exchanges_code_for_tokens_and_logout_skips_confirmation(): void
+    {
+        $this->configureEphemeralPassportKeys();
+
+        $this->artisan('sso:clients')->assertSuccessful();
+        $mdm = App::where('key', 'mdm')->firstOrFail();
+        $secret = app(SsoApps::class)->rotateSecret($mdm);
+        $user = $this->createUser('superadmin');
+
+        $query = http_build_query([
+            'response_type' => 'code',
+            'client_id' => $mdm->client_id,
+            'redirect_uri' => $mdm->redirectUri(),
+            'scope' => 'openid profile email mdm',
+            'state' => 'state-456',
+            'nonce' => 'nonce-456',
+        ]);
+
+        $authResponse = $this->actingAs($user)->get('/oauth/authorize?'.$query);
+        $authResponse->assertRedirect();
+
+        parse_str((string) parse_url((string) $authResponse->headers->get('Location'), PHP_URL_QUERY), $callbackParams);
+        $this->assertNotEmpty($callbackParams['code'] ?? null);
+
+        $tokenResponse = $this->post('/oauth/token', [
+            'grant_type' => 'authorization_code',
+            'client_id' => $mdm->client_id,
+            'client_secret' => $secret,
+            'redirect_uri' => $mdm->redirectUri(),
+            'code' => $callbackParams['code'],
+        ]);
+
+        $tokenResponse->assertOk()->assertJsonStructure(['access_token', 'id_token']);
+
+        $logoutResponse = $this->actingAs($user)->get('/oauth/logout?'.http_build_query([
+            'client_id' => $mdm->client_id,
+            'post_logout_redirect_uri' => $mdm->redirectUri(),
+        ]));
+
+        $logoutResponse->assertRedirect($mdm->redirectUri());
+        $this->assertGuest();
+    }
+
     public function test_config_routes_and_views_are_cacheable_for_production_optimize(): void
     {
         try {
