@@ -30,7 +30,7 @@ SSO ini berbasis standar <strong>OpenID Connect 1.0</strong> (di atas OAuth 2.0)
     <tbody>
         <tr><th>Issuer</th><td><code>{{ $issuer }}</code></td></tr>
         <tr><th>Discovery</th><td><code>{{ $issuer }}/.well-known/openid-configuration</code></td></tr>
-        <tr><th>Redirect URI aplikasi</th><td><code>{URL_APLIKASI}{{ config('sso.callback_path') }}</code></td></tr>
+        <tr><th>Redirect URI aplikasi</th><td><code>{{ '{URL_APLIKASI}' }}{{ config('sso.callback_path') }}</code> (default; bisa beda per aplikasi — lihat <a href="#mendaftarkan-aplikasi">Mendaftarkan Aplikasi</a>)</td></tr>
         <tr><th>Scope default</th><td><code>openid profile email mdm</code></td></tr>
         <tr><th>Algoritma ID Token</th><td><code>RS256</code></td></tr>
         <tr><th>Grant type</th><td><code>authorization_code</code>, <code>refresh_token</code></td></tr>
@@ -63,9 +63,16 @@ SSO ini berbasis standar <strong>OpenID Connect 1.0</strong> (di atas OAuth 2.0)
     <li>Simpan. <strong>Client ID</strong> dan <strong>Client Secret</strong> ditampilkan <strong>sekali</strong>.</li>
 </ol>
 <div class="callout callout-warn">
-    <strong>Redirect URI</strong> dibentuk otomatis: <code>{URL_APLIKASI}{{ config('sso.callback_path') }}</code>.
+    <strong>Redirect URI</strong> dibentuk otomatis dari <code>URL Aplikasi + {{ config('sso.callback_path') }}</code>.
     Pastikan aplikasi Anda menangani path tersebut. Jika secret hilang atau bocor, gunakan
     <strong>Aplikasi → Rotasi Secret</strong>.
+</div>
+<p>Sebagian aplikasi memakai path callback berbeda (contoh: Portal Yayasan memakai
+<code>/auth/sso/callback</code>). Untuk itu, aplikasi dapat didefinisikan dengan <code>callback_path</code> sendiri —
+entah di <code>config/sso.php</code> (lalu jalankan <code>php artisan sso:clients</code>) atau diubah lewat data aplikasi.
+Nilai akhirnya selalu:</p>
+<div class="code-wrap"><span class="lang">Aturan Redirect URI</span><button class="copy">Salin</button>
+@verbatim<pre><code>redirect_uri = rtrim(URL_APLIKASI, '/') + (callback_path aplikasi ?? callback_path global)</code></pre>@endverbatim
 </div>
 
 <h2 id="discovery">Discovery &amp; Base URL</h2>
@@ -173,15 +180,29 @@ grant_type=refresh_token
 
 <h2 id="endpoint-jwks">Endpoint: JWKS</h2>
 <div class="endpoint"><span class="method m-get">GET</span><span class="path">/.well-known/jwks.json</span></div>
-<p>Berisi kunci publik untuk memverifikasi tanda tangan <code>id_token</code> (RS256). Cache kunci ini, dan pilih kunci
-berdasarkan <code>kid</code> pada header JWT.</p>
+<p>Berisi kunci publik (RSA) untuk memverifikasi tanda tangan <code>id_token</code> dengan algoritma <code>RS256</code>.
+Response berupa <code>{"keys":[{"kty":"RSA","alg":"RS256","use":"sig","kid":"…","n":"…","e":"AQAB"}]}</code>.</p>
+<div class="callout callout-warn">
+    <strong>Perhatian:</strong> saat ini <code>id_token</code> yang diterbitkan <strong>tidak menyertakan header
+    <code>kid</code></strong>. Karena itu jangan memilih kunci hanya berdasarkan <code>kid</code> — jika header tidak
+    punya <code>kid</code>, gunakan satu-satunya kunci di JWKS. Contoh penanganan ada di bagian
+    <a href="#verifikasi-id-token">Verifikasi ID Token</a>.
+</div>
 
 <h2 id="endpoint-logout">Endpoint: Logout</h2>
 <div class="endpoint"><span class="method m-both">GET / POST</span><span class="path">/oauth/logout</span></div>
-<p>RP-Initiated Logout. Untuk keluar dari sesi portal (single logout), arahkan browser ke:</p>
+<p>RP-Initiated Logout, untuk mengakhiri sesi di portal SSO. Kirim <code>client_id</code> dan (opsional)
+<code>post_logout_redirect_uri</code>:</p>
 <div class="code-wrap"><span class="lang">Redirect logout</span><button class="copy">Salin</button>
 @verbatim<pre><code>https://sso.putraharapan.my.id/oauth/logout
-  ?post_logout_redirect_uri=https%3A%2F%2Flms.putraharapan.my.id</code></pre>@endverbatim
+  ?client_id=CLIENT_ID
+  &post_logout_redirect_uri=https%3A%2F%2Flms.putraharapan.my.id%2Fauth%2Fcallback</code></pre>@endverbatim
+</div>
+<div class="callout callout-warn">
+    <strong>Penting:</strong> <code>post_logout_redirect_uri</code> harus <strong>sama persis</strong> dengan salah satu
+    <code>redirect_uri</code> yang terdaftar untuk aplikasi Anda. Jika tidak cocok, SSO mengabaikannya dan hanya
+    mengakhiri sesi lalu kembali ke beranda SSO. Bila Anda tidak butuh kembali ke aplikasi, cukup panggil
+    <code>/oauth/logout</code> tanpa parameter apa pun.
 </div>
 <p>Setelah logout, aplikasi Anda juga harus menghapus sesi login lokalnya sendiri.</p>
 
@@ -203,17 +224,36 @@ berdasarkan <code>kid</code> pada header JWT.</p>
         <tr><td><code>is_aktif</code></td><td>mdm</td><td><code>true</code></td><td>Status akun</td></tr>
     </tbody>
 </table>
-<p>Klaim bernilai <code>null</code> akan dihilangkan dari respons.</p>
+<p>Klaim bernilai <code>null</code> akan dihilangkan dari respons dan dari <code>id_token</code>.</p>
+<div class="callout callout-info">
+    Klaim di <code>id_token</code> hanya memuat klaim yang tercakup oleh <code>scope</code> yang Anda minta. Jika
+    <code>role</code> tidak muncul, pastikan Anda meminta scope <code>mdm</code> (mis.
+    <code>scope=openid profile email mdm</code>).
+</div>
 
 <h2 id="verifikasi-id-token">Verifikasi ID Token</h2>
 <p>Langkah validasi <code>id_token</code> yang wajib dilakukan:</p>
 <ol>
-    <li>Verifikasi tanda tangan <strong>RS256</strong> memakai kunci publik dari <code>jwks_uri</code> (cocokkan <code>kid</code>).</li>
+    <li>Verifikasi tanda tangan <strong>RS256</strong> memakai kunci publik dari <code>jwks_uri</code>. Jika header JWT tidak punya <code>kid</code>, gunakan satu-satunya kunci pada JWKS (lihat catatan di endpoint JWKS).</li>
     <li>Pastikan <code>iss</code> sama dengan issuer portal.</li>
     <li>Pastikan <code>aud</code> sama dengan <code>client_id</code> aplikasi Anda.</li>
     <li>Pastikan <code>exp</code> belum lewat dan <code>iat</code> wajar.</li>
     <li>Jika Anda mengirim <code>nonce</code>, pastikan nilai <code>nonce</code> di token sama.</li>
 </ol>
+<p>Contoh aman-menangani-<code>kid</code> dengan <code>firebase/php-jwt</code>:</p>
+<div class="code-wrap"><span class="lang">PHP</span><button class="copy">Salin</button>
+@verbatim<pre><code>use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
+use Firebase\JWT\JWK;
+
+$jwks = Cache::remember('sso:jwks', 3600, fn () =&gt; Http::get($base.'/.well-known/jwks.json')-&gt;json());
+$keys = JWK::parseKeySet($jwks);
+
+$header = json_decode(base64_decode(strtr(explode('.', $idToken)[0], '-_', '+/')), true);
+$key = (! empty($header['kid']) &amp;&amp; isset($keys[$header['kid']])) ? $keys[$header['kid']] : reset($keys);
+
+$claims = (array) JWT::decode($idToken, $key);</code></pre>@endverbatim
+</div>
 <div class="callout callout-warn">
     <strong>Jangan</strong> mempercayai isi token tanpa verifikasi tanda tangan. Jangan pakai algoritma <code>none</code>.
 </div>
@@ -395,6 +435,41 @@ app.get('/auth/callback', async (req, res) =&gt; {
     <li>Untuk otorisasi internal aplikasi, petakan <code>role</code>/<code>roles</code> dari MDM ke policy aplikasi Anda.</li>
 </ul>
 
+<h2 id="mode-development">Mode Development</h2>
+<p>Saat mengembangkan aplikasi di lokal, SSO dan aplikasi biasanya berjalan di dua origin berbeda. Agar cookie sesi
+tidak saling menimpa dan issuer tetap cocok, gunakan subdomain <code>*.localhost</code> (dipetakan ke
+<code>127.0.0.1</code> otomatis oleh browser):</p>
+<table>
+    <thead><tr><th>Komponen</th><th>Contoh URL lokal</th></tr></thead>
+    <tbody>
+        <tr><td>SSO</td><td><code>http://sso.localhost:8000</code></td></tr>
+        <tr><td>Aplikasi (Portal)</td><td><code>http://portal.localhost:8001</code></td></tr>
+        <tr><td>Redirect URI aplikasi</td><td><code>http://portal.localhost:8001/auth/sso/callback</code></td></tr>
+    </tbody>
+</table>
+<div class="callout callout-info">
+    Set <code>APP_URL</code> pada SSO sesuai origin yang dibuka browser (mis. <code>http://sso.localhost:8000</code>),
+    karena <code>APP_URL</code> menjadi <code>issuer</code> dan harus sama dengan klaim <code>iss</code>.
+</div>
+<h3>Bila memakai Docker</h3>
+<p>Browser mengakses SSO lewat host, tetapi <strong>container aplikasi</strong> tidak selalu bisa memakai hostname yang
+sama. Pisahkan URL publik dan URL internal:</p>
+<div class="code-wrap"><span class="lang">.env aplikasi</span><button class="copy">Salin</button>
+@verbatim<pre><code># URL publik: dipakai browser + sebagai issuer yang diharapkan
+SSO_BASE_URL=http://sso.localhost:8000
+# URL server-to-server (token &amp; JWKS) dari dalam container
+SSO_INTERNAL_URL=http://host.docker.internal:8000</code></pre>@endverbatim
+</div>
+<p>Gunakan <code>SSO_INTERNAL_URL</code> untuk memanggil <code>/oauth/token</code> dan <code>/.well-known/jwks.json</code>,
+tetapi tetap bandingkan klaim <code>iss</code> dengan <code>SSO_BASE_URL</code>.</p>
+<h3>Login bypass (khusus lokal)</h3>
+<p>Saat mengerjakan tampilan/admin, Anda bisa melewati SSO hanya di lingkungan lokal:</p>
+<ul>
+    <li>Buat route <code>/dev-login</code> yang <code>Auth::login()</code> user uji, dan lindungi dengan
+    <code>abort_unless(app()-&gt;isLocal(), 404)</code> agar tidak pernah aktif di produksi.</li>
+    <li>Jangan pernah mengaktifkan bypass ini ketika <code>APP_ENV</code> bukan <code>local</code>.</li>
+</ul>
+
 <h2 id="error">Error &amp; Troubleshooting</h2>
 <table>
     <thead><tr><th>Masalah</th><th>Penyebab umum</th><th>Solusi</th></tr></thead>
@@ -404,7 +479,12 @@ app.get('/auth/callback', async (req, res) =&gt; {
         <tr><td><code>invalid_grant</code> pada token</td><td>code kedaluwarsa/sudah dipakai, atau redirect_uri beda</td><td>Tukar code sekali saja, kirim redirect_uri yang sama.</td></tr>
         <tr><td>401 di userinfo</td><td>access_token tidak valid/kedaluwarsa</td><td>Kirim Bearer token yang benar; refresh bila perlu.</td></tr>
         <tr><td>State mismatch</td><td>state tidak disimpan/dicocokkan</td><td>Simpan <code>state</code> di sesi dan bandingkan saat callback.</td></tr>
-        <tr><td>Tanda tangan token gagal</td><td>JWKS lama / salah kunci</td><td>Ambil ulang dari <code>jwks_uri</code>, cocokkan <code>kid</code>.</td></tr>
+        <tr><td>Tanda tangan token gagal</td><td>JWKS lama / salah kunci</td><td>Ambil ulang dari <code>jwks_uri</code>. Jika error <code>"kid" empty</code>, pakai satu-satunya kunci (lihat catatan JWKS).</td></tr>
+        <tr><td><code>"kid" empty, unable to lookup correct key</code></td><td><code>id_token</code> tidak punya header <code>kid</code></td><td>Jangan lookup by <code>kid</code>; gunakan <code>reset($keys)</code> saat header kosong.</td></tr>
+        <tr><td><code>cURL error 28</code> ke <code>/oauth/token</code></td><td>Container aplikasi tidak bisa menjangkau host SSO</td><td>Set <code>SSO_INTERNAL_URL</code> ke <code>http://host.docker.internal:&lt;port&gt;</code> dan tambahkan <code>extra_hosts</code> bila perlu.</td></tr>
+        <tr><td><code>unauthorized_client</code></td><td>Grant type tidak diizinkan untuk client</td><td>Gunakan <code>authorization_code</code>; <code>client_credentials</code> tidak aktif untuk client web.</td></tr>
+        <tr><td>Login berhasil tapi <code>/admin</code> 403</td><td>Role bukan <code>superadmin</code>/<code>admin</code></td><td>Pastikan akun punya role admin di Master Data dan scope <code>mdm</code> diminta.</td></tr>
+        <tr><td>Logout tidak kembali ke aplikasi</td><td><code>post_logout_redirect_uri</code> tidak terdaftar</td><td>Samakan persis dengan <code>redirect_uri</code> terdaftar, atau kosongkan.</td></tr>
     </tbody>
 </table>
 

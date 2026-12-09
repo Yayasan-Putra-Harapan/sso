@@ -12,7 +12,7 @@ use Laravel\Passport\Passport;
 class App extends Model
 {
     protected $fillable = [
-        'key', 'name', 'description', 'url', 'logo', 'client_id', 'is_active', 'sort_order',
+        'key', 'name', 'description', 'url', 'callback_path', 'logo', 'client_id', 'is_active', 'sort_order',
     ];
 
     protected function casts(): array
@@ -32,7 +32,7 @@ class App extends Model
 
     public function redirectUri(): string
     {
-        return rtrim($this->url, '/').config('sso.callback_path');
+        return rtrim($this->url, '/').($this->callback_path ?: config('sso.callback_path'));
     }
 
     public function logoUrl(): ?string

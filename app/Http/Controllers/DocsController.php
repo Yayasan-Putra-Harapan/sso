@@ -33,6 +33,7 @@ class DocsController extends Controller
                     'integrasi-php' => 'Contoh: PHP Native',
                     'integrasi-node' => 'Contoh: Node.js',
                     'sinkronisasi-user' => 'Sinkronisasi User',
+                    'mode-development' => 'Mode Development',
                 ],
                 'Referensi' => [
                     'error' => 'Error & Troubleshooting',

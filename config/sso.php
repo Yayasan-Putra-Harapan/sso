@@ -38,6 +38,12 @@ return [
             'url' => 'https://finance.putraharapan.my.id',
             'description' => 'Sistem administrasi keuangan yayasan.',
         ],
+        'portal' => [
+            'name' => 'Portal Yayasan',
+            'url' => env('SSO_PORTAL_URL', 'http://portal.localhost:8001'),
+            'callback_path' => '/auth/sso/callback',
+            'description' => 'Situs web resmi yayasan dan panel admin konten.',
+        ],
     ],
 
     'callback_path' => env('SSO_CALLBACK_PATH', '/auth/callback'),

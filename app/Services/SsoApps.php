@@ -21,6 +21,7 @@ class SsoApps
                 'name' => $cfg['name'],
                 'description' => $cfg['description'] ?? null,
                 'url' => $cfg['url'],
+                'callback_path' => $cfg['callback_path'] ?? null,
                 'logo' => $app->logo ?? ($cfg['logo'] ?? null),
                 'sort_order' => $order++,
             ]);
